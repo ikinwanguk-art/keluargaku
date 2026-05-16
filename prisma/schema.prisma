@@ -1,0 +1,308 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  name              String?
+  image             String?
+  role              String   @default("member") // "admin" or "member"
+  familyCodeVerified Boolean @default(false)
+  isBlocked         Boolean  @default(false)
+  phone             String?
+  address           String?
+  bio               String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  familyMember      FamilyMember?
+  posts             Post[]
+  comments          Comment[]
+  reactions         Reaction[]
+  notifications     Notification[]
+  sentMessages      ChatMessage[]
+  eventAttendees    EventAttendee[]
+  albums            Album[]
+  photos            Photo[]
+  stories           Story[]
+}
+
+model FamilyMember {
+  id              String   @id @default(cuid())
+  userId          String?  @unique
+  user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  fullName        String
+  nickname        String?
+  gender          String   @default("male") // male, female
+  birthPlace      String?
+  birthDate       DateTime?
+  isDeceased      Boolean  @default(false)
+  deathDate       DateTime?
+  bloodType       String?
+  phone           String?
+  email           String?
+  address         String?
+  occupation      String?
+  education       String?
+  bio             String?
+  hobbies         String?  // comma separated
+  profileImage    String?
+  branch          String?  // marga/cabang
+  generation      Int      @default(1)
+  locationLat     Float?
+  locationLng     Float?
+  socialMedia     String?  // JSON string
+  qrCode          String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Parent relationships
+  fatherId        String?
+  father          FamilyMember?  @relation("FatherChildren", fields: [fatherId], references: [id])
+  fatherChildren  FamilyMember[] @relation("FatherChildren")
+
+  motherId        String?
+  mother          FamilyMember?  @relation("MotherChildren", fields: [motherId], references: [id])
+  motherChildren  FamilyMember[] @relation("MotherChildren")
+
+  // Spouse relationships through Marriage model
+  marriagesAsHusband Marriage[] @relation("HusbandMarriages")
+  marriagesAsWife    Marriage[] @relation("WifeMarriages")
+
+  // Children relationships through ParentChild model
+  parentLinks     ParentChild[] @relation("ParentChild")
+  childLinks      ParentChild[] @relation("ChildLink")
+
+  // Gallery
+  galleryPhotos   GalleryPhoto[]
+
+  // Adoption
+  adoptionType    String?  // "biological", "adopted", "step"
+}
+
+model Marriage {
+  id          String   @id @default(cuid())
+  husbandId   String
+  husband     FamilyMember @relation("HusbandMarriages", fields: [husbandId], references: [id])
+  wifeId      String
+  wife        FamilyMember @relation("WifeMarriages", fields: [wifeId], references: [id])
+  status      String   @default("married") // married, divorced, separated, widowed
+  marriedDate DateTime?
+  divorcedDate DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  children    ParentChild[]
+}
+
+model ParentChild {
+  id          String   @id @default(cuid())
+  marriageId  String
+  marriage    Marriage @relation(fields: [marriageId], references: [id], onDelete: Cascade)
+  parentId    String
+  parent      FamilyMember @relation("ParentChild", fields: [parentId], references: [id])
+  childId     String
+  child       FamilyMember @relation("ChildLink", fields: [childId], references: [id])
+  relation    String   @default("biological") // biological, adopted, step
+  createdAt   DateTime @default(now())
+}
+
+model GalleryPhoto {
+  id           String      @id @default(cuid())
+  familyMemberId String
+  familyMember FamilyMember @relation(fields: [familyMemberId], references: [id], onDelete: Cascade)
+  url          String
+  caption      String?
+  createdAt    DateTime    @default(now())
+}
+
+model Post {
+  id          String   @id @default(cuid())
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content     String
+  images      String?  // JSON array of URLs
+  videoUrl    String?
+  isPinned    Boolean  @default(false)
+  isAnnouncement Boolean @default(false)
+  mentionIds  String?  // JSON array of user IDs
+  tags        String?  // comma separated
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  comments    Comment[]
+  reactions   Reaction[]
+}
+
+model Comment {
+  id          String   @id @default(cuid())
+  postId      String
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content     String
+  parentId    String?  // for replies
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  reactions   Reaction[]
+}
+
+model Reaction {
+  id          String   @id @default(cuid())
+  type        String   @default("like") // like, love, haha, wow, sad, angry
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId      String?
+  post        Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  commentId   String?
+  comment     Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String   // post, comment, reaction, event, mention, member, admin
+  title       String
+  message     String
+  link        String?
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model FamilyEvent {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  type        String   // reunion, wedding, tahlilan, arisan, pengajian, birthday, other
+  eventDate   DateTime
+  endDate     DateTime?
+  location    String?
+  mapUrl      String?
+  image       String?
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  attendees   EventAttendee[]
+  eventPhotos EventPhoto[]
+}
+
+model EventAttendee {
+  id          String   @id @default(cuid())
+  eventId     String
+  event       FamilyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      String   @default("pending") // pending, attending, declined, maybe
+  createdAt   DateTime @default(now())
+
+  @@unique([eventId, userId])
+}
+
+model EventPhoto {
+  id          String   @id @default(cuid())
+  eventId     String
+  event       FamilyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  url         String
+  caption     String?
+  uploadedBy  String
+  createdAt   DateTime @default(now())
+}
+
+model ChatGroup {
+  id          String   @id @default(cuid())
+  name        String
+  image       String?
+  isPrivate   Boolean  @default(false)
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members     ChatGroupMember[]
+  messages    ChatMessage[]
+}
+
+model ChatGroupMember {
+  id          String   @id @default(cuid())
+  groupId     String
+  group       ChatGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId      String
+  role        String   @default("member") // admin, member
+  joinedAt    DateTime @default(now())
+
+  @@unique([groupId, userId])
+}
+
+model ChatMessage {
+  id          String   @id @default(cuid())
+  groupId     String?
+  group       ChatGroup? @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  senderId    String
+  sender      User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId  String?  // for direct messages
+  content     String?
+  imageUrl    String?
+  emoji       String?
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Album {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  coverImage  String?
+  createdBy   String
+  creator     User     @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  isPublic    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  photos      Photo[]
+}
+
+model Photo {
+  id          String   @id @default(cuid())
+  albumId     String
+  album       Album    @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  url         String
+  caption     String?
+  uploadedBy  String
+  uploader    User     @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+model Story {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imageUrl    String
+  caption     String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+}
+
+model FamilyCode {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  isActive    Boolean  @default(true)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AppSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  updatedAt   DateTime @updatedAt
+}
